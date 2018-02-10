@@ -1,12 +1,12 @@
 # ELK
-仅以此wiki，纪念1周时间才搞出来的ELK环境。
+仅以此wiki，纪念1周时间才搞出来的docker版ELK环境。
 
 ELK 由 Elasticsearch, Logstash, Kibana 三个开源组件组成。
 具体可参照官网 [elastic](https://www.elastic.co/) 的说明，之后重点阅读 [guide](https://www.elastic.co/guide/index.html) 章节。
 
 ELK的环境采用docker的方式进行部署，docker hub上有一个elk整合后的image **sebp/elk**, 还有Elasticsearch, Logstash, Kibana 单独的image，但是这三个镜像的版本是v5的，现在最新的版本是v6+，所以这三个版本在docker hub上已经不被推荐使用了，如果想下载最新的镜像需要通过 [docker elastic](https://www.docker.elastic.co/) 进行pull。我这里采用的是**docker hub**上的 **sebp/elk** 镜像，版本为**6.1.2**。
 
-如果阅读过 [elastic](https://www.elastic.co/) 的官网会发现，现在的ELK添加了一个Beats(FileBeat)组件，sebp/elk 镜像也支持的是这种模式，但这需要将Application和FileBeat部署在同一台机器上，而我的机器没有安装FileBeat环境，所以采用的是TCP方式的ELK。
+如果阅读过 [elastic](https://www.elastic.co/) 的官网会发现，现在的ELK添加了一个Beats(FileBeat)组件，sebp/elk 镜像默认也支持的是这种模式，但这需要将Application和FileBeat部署在同一台机器上，而我的机器没有安装FileBeat环境，所以采用的是TCP方式的ELK。
 
 ## docker ELK 部署
 ### 阅读 [elk-docker](http://elk-docker.readthedocs.io) 后会发现讲解的内容很多，但是没有具体的执行步骤，下面为我这一周内跨过的坑，很深很深。
@@ -30,10 +30,11 @@ ELK的环境采用docker的方式进行部署，docker hub上有一个elk整合�
 容器采用的是ubuntu环境，没有安装netstat命令，通过`apt install net-tools`安装，执行`netstat -antp`命令，看到9200/5601/5044 三个端口说明ELK组件部署成功。
 #### 安装logstash插件  
 默认的input插件为logstash-input-betas，我采用的是tcp，需安装tcp插件，时间有点长，需要耐心等待  
-tcp 插件  
+`logstash-input-tcp` 插件  
 `sh /opt/logstash/bin/logstash-plugin install logstash-input-tcp`  
-application发送的log格式为json形式，需安装json_lines插件  
-json_lines 插件  
+
+application发送的log格式为json形式，需安装json插件  
+`logstash-codec-json_lines` 插件  
 `sh /opt/logstash/bin/logstash-plugin install logstash-codec-json_lines`  
 #### 更改logstash配置文件  
 配置文件地址  
@@ -43,7 +44,7 @@ json_lines 插件
 input {
   tcp {
     port => 5044
-    codec => json
+    codec => json_lines
   }
 }
 
@@ -52,12 +53,13 @@ output {
     hosts => ["localhost"]
   }
 }
+``` 
+说明：elasticsearch index 使用默认的设置`index => logstash-*`  
+删除原有配置文件 
 
-```
-elasticsearch index 使用默认的设置`index => logstash-`  
 #### Creating a dummy log entry   
 `/opt/logstash/bin/logstash -e 'input { stdin { } } output { elasticsearch { hosts => ["localhost"] } }'`  
-生成一个`logstash-@timestamp`格式的log文件，kibana会根据这个创建所以。  
+生成一个`logstash-@timestamp`格式的log文件，kibana会根据这个创建索引。  
 #### 重启logstash service  
 `service logstash restart`
 
